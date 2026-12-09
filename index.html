@@ -1,0 +1,240 @@
+<!-- ... existing code ... -->
+  <div id="t-sim" class="tab-body">
+   <h2>Взрыв-схема (разборка узлов)</h2>
+   <p class="small">Разнести детали: <input id="explode" type="range" min="0" max="100" value="0" style="width:100%;margin-top:4px"></p>
+   <h2>Симулятор неисправностей (11 сценариев)</h2>
+   <div id="faults"></div>
+   <div id="faultInfo" class="small" style="margin-top:6px;background:#0d1117;padding:7px 9px;border-radius:6px">Двигатель работает в штатном режиме.</div>
+   <h2>Интерактивный тест: 10 вопросов без повторов</h2>
+   <div class="quiz-card">
+    <div class="small" style="display:flex;justify-content:space-between"><span id="quizProg">Проверка знаний (10 вопросов)</span><span id="quizScore">Счёт: 0 / 10</span></div>
+    <div class="quiz-q" id="quizQ">Нажмите «Начать тест», чтобы пройти 10 уникальных заданий на 3D-модели.</div>
+    <div style="display:flex;gap:6px">
+     <button id="quizStart" class="on">▶ Начать тест</button>
+     <button id="quizSkip" style="display:none">Пропустить ⏭</button>
+    </div>
+    <div class="quiz-st" id="quizSt"></div>
+   </div>
+  </div>
+<!-- ... existing code ... -->
+add(root,extrudeX(ringShape(112,105,0,0),490,0),'cast','block',-1,SH);
+const sumpOilMesh=add(root,new THREE.BoxGeometry(470,22,200).translate(0,-148,0),'oil','oil',-1,{layer:'oil',dbl:true});
+add(root,new THREE.BoxGeometry(490,70,216).translate(0,-128,0),'black','sump',-1,{layer:'sump',shell:true,edge:true});
+[-230,-115,0,115,230].forEach(x=>add(root,extrudeX(ringShape(112,34,0,0),16,x),'cast','block',-1,{layer:'block',shell:true}));
+<!-- ... existing code ... -->
+ACC(new THREE.BoxGeometry(110,88,92).translate(-190,330,215),'blue','comp');
+ACC(new THREE.CylinderGeometry(34,34,70,28).translate(-205,402,215),'paint','comp');
+ACC(new THREE.CylinderGeometry(34,34,70,28).translate(-160,402,215),'paint','comp');
+let beltMesh,brokenBeltG;
+{
+ const out=hull(circPts(0,0,64).concat(circPts(205,0,67),circPts(75,-170,37)));
+ const inn=hull(circPts(0,0,61).concat(circPts(205,0,64),circPts(75,-170,34)));
+ const s=new THREE.Shape(out);s.holes.push(new THREE.Path(inn));
+ beltMesh=ACC(extrudeX(s,12,-282),'belt','belt');
+ // оборванный свисающий ремень (появляется при обрыве)
+ brokenBeltG=new THREE.Group();brokenBeltG.position.set(-282,0,0);brokenBeltG.visible=false;root.add(brokenBeltG);
+ const c1=new THREE.CatmullRomCurve3([new THREE.Vector3(0,-58,20),new THREE.Vector3(0,-140,45),new THREE.Vector3(0,-230,30)]);
+ const c2=new THREE.CatmullRomCurve3([new THREE.Vector3(0,-58,-20),new THREE.Vector3(0,-130,-55),new THREE.Vector3(0,-215,-70)]);
+ add(brokenBeltG,new THREE.TubeGeometry(c1,16,5,6),'belt','belt',-1,AO);
+ add(brokenBeltG,new THREE.TubeGeometry(c2,16,5,6),'belt','belt',-1,AO);
+}
+ACC(cylX(36,92,300).translate(0,-20,-190),'black','starter');
+<!-- ... existing code ... -->
+ const clutchOff=Math.max(Math.sin(shiftAnim*PI)*14, fault==='clutch'?11:0);
+ if(clutchRing)clutchRing.position.x=clutchOff;
+ if(clutchPlate)clutchPlate.position.x=clutchOff*.6;
+<!-- ... existing code ... -->
+// --- тренажёр: взрыв-схема, 11 неисправностей, квиз из 10 уникальных вопросов ---
+$('explode').oninput=e=>{explodeT=e.target.value/100};
+const FAULTS=[
+ {id:'none',n:'✅ Штатный режим',d:'Двигатель работает ровно, все 8 цилиндров в норме, температура ОЖ 82 °C.'},
+ {id:'runaway',n:'🚨 Разнос двигателя',d:'Заклинила дроссельная заслонка! Обороты неуправляемо растут до максимума, сильная вибрация, выпускные коллекторы раскаляются докрасна.'},
+ {id:'belt',n:'⛓️‍💥 Обрыв приводного ремня',d:'Ремень порвался и свисает со шкива! Вентилятор и водяной насос остановились, температура ОЖ растёт к кипению.'},
+ {id:'rod3',n:'💥 Обрыв шатуна (Цил. 3)',d:'Оборвался шатун 3-го цилиндра: поршень упал вниз и не движется, шатун замер в картере, вспышек в цилиндре нет.'},
+ {id:'spring1',n:'🔩 Поломка пружины клапана (Цил. 1)',d:'Сломана пружина впускного клапана 1-го цилиндра: пружина просела, клапан провалился и не закрывается.'},
+ {id:'gasket',n:'💦 Пробой прокладки ГБЦ (ряд 1–4)',d:'Охлаждающая жидкость попадает в 1–4 цилиндры: вместо вспышек в камере белый пар, рубашка охлаждения бурлит.'},
+ {id:'oil_low',n:'🛢️ Падение давления масла',d:'Уровень масла в поддоне критически упал: трущиеся шейки коленвала перегреваются и краснеют от сухого трения.'},
+ {id:'misfire4',n:'⚡ Пропуск зажигания (Цил. 4)',d:'Обрыв высоковольтного провода 4-го цилиндра: нет искры, смесь не поджигается, двигатель «троит» и трясётся.'},
+ {id:'valve2',n:'💨 Прогар выпускного клапана (Цил. 2)',d:'Выпускной клапан 2-го цилиндра прогорел и не закрывается: горячие газы прорываются в коллектор на сжатии и рабочем ходе.'},
+ {id:'rich',n:'🌫️ Перелив карбюратора',d:'Заела игла поплавковой камеры: слишком богатая смесь, тёмно-оранжевое горение с копотью и падение тяги.'},
+ {id:'timing',n:'⚙️ Срез шпонки шестерни ГРМ',d:'Шестерня распредвала провернулась на 45°: фазы газораспределения сбиты, клапаны открываются не вовремя.'},
+ {id:'clutch',n:'🔥 Пробуксовка сцепления',d:'Изношены накладки или ослабли пружины: нажимной диск отходит, двигатель ревёт, но крутящий момент почти не доходит до колёс.'}
+];
+FAULTS.forEach((f,idx)=>{
+ const b=document.createElement('button');b.textContent=f.n;if(idx===0)b.classList.add('on');
+ b.onclick=()=>{
+  fault=f.id;
+  $('faults').querySelectorAll('button').forEach((x,i)=>x.classList.toggle('on',i===idx));
+  $('faultInfo').innerHTML=f.id==='none'?f.d:'<span class="warn">'+f.d+'</span>';
+  if(f.id==='none')coolantTemp=82;
+  if(beltMesh)beltMesh.visible=(f.id!=='belt')&&layerVis.acc;
+  if(brokenBeltG)brokenBeltG.visible=(f.id==='belt')&&layerVis.acc;
+  if(sumpOilMesh){
+   sumpOilMesh.scale.y=(f.id==='oil_low')?0.32:1;
+   sumpOilMesh.position.y=(f.id==='oil_low')?-155:-148;
+  }
+ };
+ $('faults').appendChild(b);
+});
+const QUIZ_POOL=[
+ {t:'cam',q:'1. Найдите и нажмите на распределительный вал (в развале блока цилиндров).'},
+ {t:'oilf',q:'2. Где расположен центробежный масляный фильтр тонкой очистки?'},
+ {t:'comp',q:'3. Покажите двухцилиндровый воздушный компрессор пневмосистемы тормозов.'},
+ {t:'starter',q:'4. Найдите электростартёр, раскручивающий маховик при пуске.'},
+ {t:'flywheel',q:'5. Кликните по маховику с зубчатым венцом и меткой ВМТ.'},
+ {t:'distr',q:'6. Где установлен распределитель зажигания (трамблёр)?'},
+ {t:'pump',q:'7. Покажите водяной насос системы охлаждения.'},
+ {t:'carb',q:'8. Найдите двухкамерный карбюратор на впускном коллекторе.'},
+ {t:'pushrod',q:'9. Покажите любую штангу толкателя клапанного механизма.'},
+ {t:'shaft',q:'10. Нажмите на любой из валов (первичный, промежуточный или вторичный) в КПП.'}
+];
+const quiz={active:false,queue:[],cur:null,idx:0,ok:0,wrongTry:false};
+function startQuizSession(){
+ quiz.active=true;quiz.ok=0;quiz.idx=0;quiz.wrongTry=false;
+ quiz.queue=QUIZ_POOL.slice().sort(()=>Math.random()-.5);
+ $('quizStart').textContent='⏹ Завершить тест';
+ $('quizSkip').style.display='';
+ nextQuiz();
+}
+function nextQuiz(){
+ if(quiz.idx>=quiz.queue.length){
+  quiz.active=false;
+  $('quizStart').textContent='▶ Пройти заново';
+  $('quizSkip').style.display='none';
+  $('quizProg').textContent='Тест завершён';
+  $('quizQ').textContent='Вы ответили верно с первой попытки на '+quiz.ok+' из '+quiz.queue.length+' вопросов!';
+  $('quizSt').innerHTML=quiz.ok>=8?'<span class="ok">Отличный результат! Устройство ЗИЛ-130 освоено.</span>':'<span class="warn">Можно повторить тест — вопросы перемешаются заново.</span>';
+  return;
+ }
+ quiz.cur=quiz.queue[quiz.idx];
+ quiz.wrongTry=false;
+ $('quizProg').textContent='Вопрос '+(quiz.idx+1)+' из '+quiz.queue.length;
+ $('quizScore').textContent='Счёт: '+quiz.ok+' / '+quiz.queue.length;
+ $('quizQ').textContent=quiz.cur.q.replace(/^\d+\.\s*/,'');
+ $('quizSt').textContent='Кликните по нужной детали в 3D-сцене...';
+ $('quizSt').className='quiz-st small';
+}
+function checkQuiz(sel){
+ if(!quiz.cur)return;
+ if(sel.type===quiz.cur.t){
+  if(!quiz.wrongTry)quiz.ok++;
+  $('quizScore').textContent='Счёт: '+quiz.ok+' / '+quiz.queue.length;
+  $('quizSt').innerHTML='<span class="ok">✔ Верно! Это '+(INFO[sel.type]||[sel.type])[0].toLowerCase()+'.</span>';
+  state.sel=sel;applyVisual();
+  quiz.idx++;
+  setTimeout(()=>{if(quiz.active)nextQuiz()},950);
+ }else{
+  quiz.wrongTry=true;
+  const got=(INFO[sel.type]||[sel.type])[0];
+  $('quizSt').innerHTML='<span class="warn">✖ Неверно (вы выбрали: '+got+'). Попробуйте найти нужный узел!</span>';
+ }
+}
+$('quizStart').onclick=()=>{
+ if(!quiz.active)startQuizSession();
+ else{
+  quiz.active=false;
+  $('quizStart').textContent='▶ Начать тест';
+  $('quizSkip').style.display='none';
+  $('quizQ').textContent='Тест прерван. Результат: '+quiz.ok+' из '+quiz.queue.length+'.';
+  $('quizSt').textContent='';
+ }
+};
+$('quizSkip').onclick=()=>{if(quiz.active){quiz.idx++;nextQuiz()}};
+<!-- ... existing code ... -->
+function update(th){
+ const tr=th*D;
+ const gr=GEARS[curGear].r;
+ explodeA+=(explodeT-explodeA)*.12;
+ if(Math.abs(explodeA-explodeT)>.0005||explodeA>0)applyExplode(explodeA);
+ if((fault==='misfire4'||fault==='rod3'||fault==='runaway')&&state.playing){
+  const amp=fault==='runaway'?.022:(fault==='rod3'?.018:.011);
+  root.rotation.x=Math.sin(th*D*2)*amp;
+  root.position.y=Math.cos(th*D*4)*(amp*220);
+ }else{
+  root.rotation.x=0;root.position.y=0;
+ }
+ const camPhase=fault==='timing'?45*D:0;
+ crankG.rotation.x=tr;camG.rotation.x=-tr/2+camPhase;
+ fanG.rotation.x=(fault==='belt')?fanG.rotation.x:(tr*1.25);
+ animTruck(th);
+ const slipFactor=fault==='clutch'?0.18:1;
+ GB.inShaft.rotation.x=tr*slipFactor;
+ GB.outShaft.rotation.x=accDeg*D*slipFactor;
+ GB.cnt.rotation.x=-tr*21/34*slipFactor;
+ GB.revIdler.rotation.x=tr*21/34*11/16*slipFactor;
+ const gCode=GEARS[curGear].code;
+ GB.gears.forEach(g=>{
+  g.rotation.x=((gCode===g.userData.gNum)?(accDeg*D):(tr*21/34*g.userData.zc/g.userData.zm))*slipFactor;
+ });
+ // подсветка активных шестерён под нагрузкой и перегрев при неисправностях
+ meshes.forEach(m=>{
+  if(m.userData.gearIdx&&!m.userData.hl){
+   const active=m.userData.gearIdx.includes(gCode);
+   m.material.emissive.setHex(active?0x1f8fff:0);
+   m.material.emissiveIntensity=active?.45:0;
+  }
+  if(!m.userData.hl&&m.userData.type==='exhaust'){
+   m.material.emissive.setHex(fault==='runaway'?0xff3300:0);
+   m.material.emissiveIntensity=fault==='runaway'?.65:0;
+  }
+  if(!m.userData.hl&&m.userData.type==='crank'){
+   m.material.emissive.setHex(fault==='oil_low'?0xff2a00:0);
+   m.material.emissiveIntensity=fault==='oil_low'?.55:0;
+  }
+ });
+ for(let i=0;i<8;i++){
+  const [b,t,off]=CYL[i],al=ALPHA[b]*D,phi=THROW[t]*D+tr,s=Math.sin(phi-al),c=Math.cos(phi-al);
+  let d=R*c+Math.sqrt(L*L-R*R*s*s);
+  if(fault==='rod3'&&i===2){
+   d=L-R;
+   rods[i].position.set(cx(i),-20,SG[b]*28);
+   rods[i].rotation.x=al+SG[b]*0.35;
+  }else{
+   const dy=d*Math.cos(al)-R*Math.cos(phi),dz=d*Math.sin(al)-R*Math.sin(phi);
+   rods[i].position.set(cx(i),R*Math.cos(phi),R*Math.sin(phi));rods[i].rotation.x=Math.atan2(dz,dy);
+  }
+  pist[i].position.set(cx(i),d,0);
+  const local=mod(th-off-(fault==='timing'?90:0),720),st=Math.floor(local/180);
+  let pi_=liftIn(local);
+  if(fault==='spring1'&&i===0)pi_=MAXL*0.95;
+  const pe=(fault==='valve2'&&i===1)?Math.max(liftEx(local),2.4):liftEx(local);
+  const lc=local%360;
+  const hasSpark=(local>=705||local<8)&&!(fault==='misfire4'&&i===3)&&!(fault==='rod3'&&i===2);
+  Object.assign(S[i],{local,st,li:pi_*RK,le:pe*RK,spark:hasSpark,up:(st===1||st===3),travel:R+L-d,incl:(fault==='rod3'&&i===2)?0:(Math.atan2(d*Math.sin(al)-R*Math.sin(phi),d*Math.cos(al)-R*Math.cos(phi))-al)/D,pos:(lc<6||lc>354)?'ВМТ':(Math.abs(lc-180)<6?'НМТ':'')});
+  [[V[i].in,pi_],[V[i].ex,pe]].forEach(([v,lp])=>{
+   v.g.position.y=SEAT-RK*lp;v.sp.scale.y=(302-RK*lp-270)/32;
+   v.pr.position.y=CL+BASE+lp;v.rk.rotation.x=-SG[b]*lp/ROCKA;
+  });
+  const crown=d+30,h=DECK-crown,gm=gas[i],m=gm.material;
+  gm.scale.y=h;gm.position.y=crown+h/2;
+  if(fault==='gasket'&&b===0){
+   m.color.setRGB(.85,.95,1);m.opacity=.55;
+  }else if(st===0){
+   if((fault==='misfire4'&&i===3)||(fault==='rod3'&&i===2)){m.color.setRGB(.45,.75,1);m.opacity=.32}
+   else if(fault==='rich'){const q=local/180;m.color.setRGB(.9,.35-.2*q,.1);m.opacity=.85-.3*q}
+   else{const q=local/180;m.color.setRGB(1,.85-.6*q,.3-.25*q);m.opacity=.75-.4*q}
+  }
+  else if(st===1){m.color.setRGB(fault==='rich'?.2:.5,fault==='rich'?.2:.5,fault==='rich'?.22:.55);m.opacity=(fault==='rich'?.65:.32)-.12*((local-180)/180)}
+  else if(st===2){m.color.setRGB(.45,.75,1);m.opacity=.3}
+  else{const q=(local-540)/180;m.color.setRGB(.55+.3*q,.45,.95-.25*q);m.opacity=.25+.3*q}
+  flash[i].visible=S[i].spark&&layerVis.spark;
+ }
+ glow.forEach(m=>{if(m.userData.hl)return;const s=S[m.userData.cyl],k=(m.userData.glow==='in'?s.li:s.le)/(MAXL*RK);
+  m.material.emissive.setHex(m.userData.glow==='in'?0x1f8fff:0xff6a1a);m.material.emissiveIntensity=k*.9});
+}
+<!-- ... existing code ... -->
+function frame(t){
+ const dt=Math.min(.05,(t-last)/1000);last=t;
+ if(state.playing){
+  if(fault==='runaway'){
+   const sl=$('spd');
+   if(+sl.value<100)sl.value=Math.min(100,+sl.value+dt*35);
+  }
+  const spFactor=fault==='runaway'?2.4:(fault==='misfire4'||fault==='rod3'?.75:1);
+  theta=mod(theta+(5+$('spd').value/100*355)*spFactor*dt,720);
+  if(fault==='belt'||fault==='runaway')coolantTemp=Math.min(122,coolantTemp+dt*3.2);
+  else coolantTemp=Math.max(82,coolantTemp-dt*1.5);
+  MAT.water.color.setHSL(.58-Math.max(0,(coolantTemp-82)/40)*.58,.75,.5);
+ }
+ update(theta);
+<!-- ... existing code ... -->
